@@ -1,12 +1,12 @@
 // Central Verified Quest, Strict Daily Streak, 23:59 Countdown, and Boss Strike Engine
 
+import { BACKEND_BASE } from "./api-config";
 import { getAccessToken, getCurrentUser, saveCurrentUser, type AuthUser } from "./auth-store";
 import { boss as defaultBoss, tasks as seedTasks, type Task, type VerificationMode } from "./nsn-data";
 import { triggerReward } from "./rewards";
 
 const QUESTS_STORAGE_KEY = "nsn_quests_v2";
 const BOSS_STORAGE_KEY = "nsn_boss_state_v1";
-const BACKEND_BASE = "http://localhost:8000/api/v1";
 
 export const MIN_ACTIVE_SECONDS = 30;
 export const MIN_PROOF_LENGTH = 10;

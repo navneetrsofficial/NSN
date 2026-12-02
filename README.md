@@ -24,7 +24,7 @@ NSN transforms everyday productivity into an interactive progression system buil
 | :--- | :--- |
 | **Frontend** | TanStack Start, TanStack Router, React 19, TypeScript, Tailwind CSS v4, Radix UI, Recharts, Lucide Icons |
 | **Backend** | Django 4.2, Django REST Framework, SimpleJWT, Django Channels / Daphne |
-| **Database** | SQLite (Development) |
+| **Database** | PostgreSQL (Production) · SQLite (Local Dev) |
 
 ---
 
@@ -65,6 +65,11 @@ npm run dev
 ```
 
 Frontend runs at `http://localhost:8080` and connects to the Django API at `http://localhost:8000/api/v1`.
+
+### 3. Production Deployment (PostgreSQL)
+1. Set `DJANGO_SETTINGS_MODULE=config.settings.prod` and configure `DATABASE_URL` (PostgreSQL), `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and `CORS_ALLOWED_ORIGINS` (see [`backend/.env.example`](./backend/.env.example)).
+2. Run `python manage.py collectstatic --noinput && python manage.py migrate`, then serve via `gunicorn config.wsgi:application` or `daphne config.asgi:application`.
+3. Set `VITE_API_URL=https://your-backend-domain.com/api/v1` when building/deploying the frontend (see [`frontend/.env.example`](./frontend/.env.example)).
 
 ---
 

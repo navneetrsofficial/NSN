@@ -3,6 +3,7 @@ import { CloudRain, Music, Pause, Play, RotateCcw, Sparkles, X, Volume2, VolumeX
 import { useEffect, useRef, useState } from "react";
 
 import focusRoom from "@/assets/focus-room.jpg";
+import { BACKEND_BASE } from "@/lib/api-config";
 import { getAccessToken, getCurrentUser } from "@/lib/auth-store";
 import { applyVerifiedProgress, completeActionQuest, getLocalDateKey } from "@/lib/quest-store";
 import { playClickSound } from "@/lib/rewards";
@@ -62,7 +63,7 @@ function FocusPage() {
 
     const token = getAccessToken();
     if (token) {
-      fetch("http://localhost:8000/api/v1/timer/", {
+      fetch(`${BACKEND_BASE}/timer/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

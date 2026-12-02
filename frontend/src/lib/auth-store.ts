@@ -1,6 +1,7 @@
 // Central Authentication & User State Store
-// Integrates directly with Django REST Framework backend on http://localhost:8000/api/v1/
+// Integrates directly with Django REST Framework backend (configured via VITE_API_URL)
 
+import { BACKEND_BASE } from "./api-config";
 import cyberWarriorImg from "@/assets/avatars/cyber-warrior.png";
 import spaceRangerImg from "@/assets/avatars/space-ranger.png";
 import shadowNinjaImg from "@/assets/avatars/shadow-ninja.png";
@@ -83,7 +84,6 @@ export const DEFAULT_USER: AuthUser = {
 
 const STORAGE_KEY = "nsn_current_user";
 const TOKEN_KEY = "nsn_access_token";
-const BACKEND_BASE = "http://localhost:8000/api/v1";
 
 export function getCurrentUser(): AuthUser {
   if (typeof window === "undefined") return DEFAULT_USER;

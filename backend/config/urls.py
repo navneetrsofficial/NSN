@@ -2,10 +2,21 @@
 Root URL Configuration for NSN project.
 """
 from django.contrib import admin
+from django.db import connection
+from django.http import JsonResponse
 from django.urls import path, include
+
+
+def health_check(request):
+    return JsonResponse({
+        "status": "ok",
+        "database": connection.vendor,
+    })
+
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/v1/health/', health_check, name='health-check'),
     path('api/v1/auth/', include('apps.accounts.urls')),
     path('api/v1/tasks/', include('apps.tasks.urls')),
     path('api/v1/timer/', include('apps.timer.urls')),
