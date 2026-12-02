@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="148" viewBox="0 0 840 148" fill="none" role="img" aria-label="Proprietary Source Code — All Rights Reserved">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="840" y2="148" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0D0C10" />
+      <stop offset="55%" stop-color="#141219" />
+      <stop offset="100%" stop-color="#0E0D12" />
+    </linearGradient>
+    <linearGradient id="goldStroke" x1="0" y1="0" x2="840" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8C6D2E" stop-opacity="0.35" />
+      <stop offset="50%" stop-color="#E2C275" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#8C6D2E" stop-opacity="0.35" />
+    </linearGradient>
+    <linearGradient id="shieldFill" x1="48" y1="34" x2="104" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#221D14" />
+      <stop offset="100%" stop-color="#121014" />
+    </linearGradient>
+  </defs>
+
+  <!-- Card frame -->
+  <rect x="1" y="1" width="838" height="146" rx="12" fill="url(#bgGrad)" stroke="url(#goldStroke)" stroke-width="1.25" />
+  <rect x="10" y="10" width="820" height="128" rx="8" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1" />
+
+  <!-- Subtle architectural corner accents -->
+  <path d="M22 30V22H30" stroke="#D4AF37" stroke-opacity="0.45" stroke-width="1.25" stroke-linecap="round" />
+  <path d="M818 30V22H810" stroke="#D4AF37" stroke-opacity="0.45" stroke-width="1.25" stroke-linecap="round" />
+  <path d="M22 118V126H30" stroke="#D4AF37" stroke-opacity="0.45" stroke-width="1.25" stroke-linecap="round" />
+  <path d="M818 118V126H810" stroke="#D4AF37" stroke-opacity="0.45" stroke-width="1.25" stroke-linecap="round" />
+
+  <!-- Shield Emblem -->
+  <g transform="translate(46, 36)">
+    <path d="M32 2L58 12V34C58 51.5 46.8 66.8 32 74C17.2 66.8 6 51.5 6 34V12L32 2Z" fill="url(#shieldFill)" stroke="#D4AF37" stroke-width="1.5" />
+    <path d="M32 10L50 17V33.5C50 46.5 42.1 58.1 32 63.8C21.9 58.1 14 46.5 14 33.5V17L32 10Z" fill="none" stroke="#E2C275" stroke-opacity="0.28" stroke-width="1" />
+    <!-- Minimalist lock icon inside shield -->
+    <rect x="24" y="34" width="16" height="13" rx="2.5" fill="none" stroke="#E2C275" stroke-width="1.5" />
+    <path d="M27.5 34V29.5C27.5 27.0147 29.5147 25 32 25C34.4853 25 36.5 27.0147 36.5 29.5V34" stroke="#E2C275" stroke-width="1.5" stroke-linecap="round" />
+    <circle cx="32" cy="40.5" r="1.5" fill="#E2C275" />
+  </g>
+
+  <!-- Text content -->
+  <text x="134" y="54" fill="#D4AF37" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="2.4">
+    INTELLECTUAL PROPERTY &amp; PROPRIETARY NOTICE
+  </text>
+
+  <text x="134" y="82" fill="#F4F1EA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" font-weight="600" letter-spacing="0.2">
+    Copyright &#169; 2026 Navneet Sharma
+  </text>
+
+  <text x="134" y="108" fill="#A19DA8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400">
+    Publicly visible for portfolio inspection and educational reference only. No reuse license granted.
+  </text>
+
+  <!-- Right-aligned All Rights Reserved pill -->
+  <g transform="translate(630, 56)">
+    <rect x="0" y="0" width="174" height="36" rx="6" fill="#1C1810" stroke="#D4AF37" stroke-opacity="0.65" stroke-width="1" />
+    <text x="87" y="22" text-anchor="middle" fill="#E2C275" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="1.4">
+      ALL RIGHTS RESERVED
+    </text>
+  </g>
+</svg>
