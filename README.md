@@ -1,12 +1,12 @@
-# NSN — Not-So-Normal To-Do-List
+# TaskNest — Plan · Focus · Progress · Connect
 
-A full-stack gamified productivity platform combining verified daily quest execution, strict streak tracking, a companion pet sanctuary, focus chambers, boss battles, analytics, and team project workflows.
+A full-stack gamified productivity platform combining verified daily quest execution, strict streak tracking, a companion pet sanctuary, focus chambers, boss battles, real-time analytics, notifications, and team project workflows.
 
 ---
 
 ## Overview
 
-NSN transforms everyday productivity into an interactive progression system built around verifiable action rather than passive checklists:
+TaskNest transforms everyday productivity into an interactive progression system built around verifiable action rather than passive checklists:
 
 - **Verified Quest Engine:** Personal quests require starting an active work session and submitting completion proof; system quests for Focus Mode, Boss Battles, and Pet Care complete only when the corresponding in-app activity is genuinely finished.
 - **Strict Daily Streak:** Enforces a maximum of `+1` streak per local calendar day (resetting cleanly if a day's `23:59` cutoff is missed).
@@ -14,7 +14,7 @@ NSN transforms everyday productivity into an interactive progression system buil
 - **Companion Pet Sanctuary:** Interactive companion care with vitality, happiness, hunger meters, and evolution milestones.
 - **Boss Battles:** Defeat procrastination bosses such as the *Procrastination Hydra* using Vanguard Strikes charged by completed quests.
 - **Team Projects & Collaboration:** Project workspaces with categories (`Hackathon`, `Startup`, `Project`, `Coursework`), team member rosters, task assignments, and deliverable proof review.
-- **Analytics, Profile & Settings:** Weekly/Monthly/Yearly productivity charts, custom character avatars, audio toggle, and theme customization.
+- **Analytics, Notifications, Profile & Settings:** Live per-user Weekly/Monthly/Yearly productivity charts, 56-day activity heatmap, real-time notification alerts, custom character avatars, audio toggle, and theme customization.
 
 ---
 
@@ -31,7 +31,7 @@ NSN transforms everyday productivity into an interactive progression system buil
 ## Repository Structure
 
 ```text
-nsn/
+TaskNest/
 ├── frontend/               # TanStack Start + React + TypeScript application
 │   ├── src/
 │   │   ├── routes/         # Dashboard, Tasks, Focus, Pet, Bosses, Analytics, Projects, Profile, Settings
