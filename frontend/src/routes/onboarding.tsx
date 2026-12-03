@@ -49,16 +49,20 @@ function Onboarding() {
   const [theme, setTheme] = useState(themes[0]?.name || "Gothic Noir");
 
   // Registration details
-  const [username, setUsername] = useState("Navneet");
-  const [email, setEmail] = useState("navneet@nsn.realm");
-  const [password, setPassword] = useState("realm2026");
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [petName, setPetName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleFinish = async () => {
     if (!username.trim()) {
-      setErrorMsg("Please provide a username for your challenger.");
+      setErrorMsg("Please choose a username for your challenger.");
+      return;
+    }
+    if (password.trim().length < 6) {
+      setErrorMsg("Password must be at least 6 characters.");
       return;
     }
     setIsSubmitting(true);
@@ -67,18 +71,22 @@ function Onboarding() {
     const chosenPetObj = PET_OPTIONS.find((p) => p.id === selectedPet) ?? PET_OPTIONS[0];
 
     try {
-      await registerUser({
+      const res = await registerUser({
         username: username.trim(),
-        email: email.trim() || `${username.trim().toLowerCase()}@nsn.realm`,
-        password: password.trim() || "RealmSecret123!",
+        email: email.trim() || `${username.trim().toLowerCase()}@tasknest.app`,
+        password: password.trim(),
         avatarId: selectedAvatar,
         petSpecies: selectedPet,
         petName: petName.trim() || (chosenPetObj ? chosenPetObj.name : "Companion"),
         theme,
       });
+      if (!res.success) {
+        setErrorMsg(res.error || "Could not create account. Please try another username.");
+        return;
+      }
       navigate({ to: "/dashboard" });
     } catch {
-      navigate({ to: "/dashboard" });
+      setErrorMsg("Unable to reach server to create your account.");
     } finally {
       setIsSubmitting(false);
     }
@@ -266,7 +274,7 @@ function Onboarding() {
                     <Input
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      placeholder="e.g. Navneet"
+                      placeholder="Choose a unique username"
                       className="mt-1.5 bg-surface"
                     />
                   </div>
@@ -279,7 +287,7 @@ function Onboarding() {
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="e.g. navneet@nsn.realm"
+                      placeholder="you@example.com"
                       className="mt-1.5 bg-surface"
                     />
                   </div>
@@ -292,7 +300,7 @@ function Onboarding() {
                       type="password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
+                      placeholder="At least 6 characters"
                       className="mt-1.5 bg-surface"
                     />
                   </div>

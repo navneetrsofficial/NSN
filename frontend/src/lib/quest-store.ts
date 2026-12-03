@@ -1,12 +1,9 @@
-// Central Verified Quest, Strict Daily Streak, 23:59 Countdown, and Boss Strike Engine
+// Central Verified Quest, Strict Daily Streak, and Boss Strike Engine
 
 import { BACKEND_BASE } from "./api-config";
 import { getAccessToken, getCurrentUser, saveCurrentUser, type AuthUser } from "./auth-store";
 import { boss as defaultBoss, tasks as seedTasks, type Task, type VerificationMode } from "./nsn-data";
 import { triggerReward } from "./rewards";
-
-const QUESTS_STORAGE_KEY = "nsn_quests_v2";
-const BOSS_STORAGE_KEY = "nsn_boss_state_v1";
 
 export const MIN_ACTIVE_SECONDS = 30;
 export const MIN_PROOF_LENGTH = 10;
@@ -17,6 +14,16 @@ export type BossState = {
   strikes: number;
   defeated: boolean;
 };
+
+function getQuestsStorageKey(): string {
+  const u = getCurrentUser();
+  return `nsn_quests_v2_${(u.username || "guest").toLowerCase()}`;
+}
+
+function getBossStorageKey(): string {
+  const u = getCurrentUser();
+  return `nsn_boss_state_v1_${(u.username || "guest").toLowerCase()}`;
+}
 
 // ---------------- Date & 23:59 Countdown Utilities ----------------
 
@@ -32,9 +39,6 @@ export function getYesterdayDateKey(date: Date = new Date()): string {
   return getLocalDateKey(prev);
 }
 
-/**
- * Seconds left until 23:59:59 today (midnight rollover to next day)
- */
 export function getSecondsUntilNextDay(now: Date = new Date()): number {
   const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
   return Math.max(0, Math.floor((nextMidnight.getTime() - now.getTime()) / 1000));
@@ -79,21 +83,20 @@ export function getStreakStatus(user: AuthUser = getCurrentUser(), now: Date = n
   };
 }
 
-/**
- * Applies XP + Gold + strict +1/day streak update (ONLY when a real quest/session finishes).
- */
 export function applyVerifiedProgress(params: {
   xp: number;
   gold: number;
   gems?: number;
   message: string;
+  tasksCompleted?: number;
+  focusMinutes?: number;
+  skipAnalytics?: boolean;
 }): { user: AuthUser; streakAwarded: boolean } {
   const current = getCurrentUser();
   const now = new Date();
   const today = getLocalDateKey(now);
   const yesterday = getYesterdayDateKey(now);
 
-  // XP & Level-up
   let nextXp = (current.xp || 0) + params.xp;
   let nextLevel = current.level || 1;
   let nextXpToNext = current.xpToNext || 100;
@@ -103,7 +106,6 @@ export function applyVerifiedProgress(params: {
     nextXpToNext = Math.round(nextXpToNext * 1.5);
   }
 
-  // Strict 23:59 Daily Streak Rule: max +1 per calendar day
   let nextStreak = getEffectiveStreak(current, now);
   let nextLastDate = current.lastStreakDate ?? null;
   let streakAwarded = false;
@@ -136,11 +138,10 @@ export function applyVerifiedProgress(params: {
 
   const streakNote = streakAwarded
     ? ` · 🔥 +1 Daily Streak (${nextStreak}d)!`
-    : ` · Streak secured today (next +1 after 23:59)`;
+    : ` · Today's streak already secured`;
 
   triggerReward(params.xp, params.gold, `${params.message}${streakNote}`);
 
-  // Best-effort backend sync when authenticated
   const token = getAccessToken();
   if (token) {
     fetch(`${BACKEND_BASE}/streaks/`, {
@@ -150,18 +151,49 @@ export function applyVerifiedProgress(params: {
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({ client_date: today }),
-    }).catch(() => {});
+    })
+      .then(() => {
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("nsn_analytics_updated"));
+        }
+      })
+      .catch(() => {});
+
+    if (!params.skipAnalytics) {
+      fetch(`${BACKEND_BASE}/analytics/record/`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          tasks_completed: params.tasksCompleted ?? 0,
+          focus_minutes: params.focusMinutes ?? 0,
+          xp_earned: params.xp,
+          coins_earned: params.gold,
+          client_date: today,
+        }),
+      })
+        .then(() => {
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new Event("nsn_analytics_updated"));
+          }
+        })
+        .catch(() => {});
+    }
+  } else if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("nsn_analytics_updated"));
   }
 
   return { user: updatedUser, streakAwarded };
 }
 
-// ---------------- Quests Storage & Verification ----------------
+// ---------------- Quests Storage & Verification (Per-User Scoped) ----------------
 
 export function getAllQuests(): Task[] {
   if (typeof window === "undefined") return seedTasks;
   try {
-    const raw = localStorage.getItem(QUESTS_STORAGE_KEY);
+    const raw = localStorage.getItem(getQuestsStorageKey());
     if (raw) {
       const parsed = JSON.parse(raw) as Task[];
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -175,7 +207,7 @@ export function getAllQuests(): Task[] {
   } catch (e) {
     console.error("Failed to load quests:", e);
   }
-  return seedTasks;
+  return seedTasks.map((t) => ({ ...t }));
 }
 
 function inferVerificationMode(q: Task): VerificationMode {
@@ -188,7 +220,7 @@ function inferVerificationMode(q: Task): VerificationMode {
 
 export function saveQuests(quests: Task[]) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(QUESTS_STORAGE_KEY, JSON.stringify(quests));
+  localStorage.setItem(getQuestsStorageKey(), JSON.stringify(quests));
   window.dispatchEvent(new Event("nsn_tasks_updated"));
 }
 
@@ -298,21 +330,17 @@ export function verifyAndCompletePersonalQuest(
     xp: target.xp,
     gold: target.gold,
     message: `Verified: ${target.title}`,
+    tasksCompleted: 1,
   });
 
-  // Charge boss strike from genuine quest completion
   grantBossStrikes(2, 25);
 
-  // Auto-complete "Complete your first verified quest" if still pending
   updated = autoCompleteFirstQuest(updated, today, now.toISOString());
   saveQuests(updated);
 
   return { ok: true, streakAwarded: progressRes.streakAwarded };
 }
 
-/**
- * Called strictly by real in-app actions (Focus timer reaching 00:00, Boss reaching 0 HP, Feeding Pet).
- */
 export function completeActionQuest(
   mode: Exclude<VerificationMode, "proof_work" | "first_quest">,
   proofSummary: string
@@ -352,6 +380,7 @@ export function completeActionQuest(
     xp: totalXp,
     gold: totalGold,
     message: `Quest Verified: ${matching[0]?.title || proofSummary}`,
+    tasksCompleted: matching.length,
   });
 
   if (mode !== "boss_defeat") {
@@ -374,6 +403,7 @@ function autoCompleteFirstQuest(list: Task[], today: string, isoNow: string): Ta
     xp: firstQuest.xp,
     gold: firstQuest.gold,
     message: `Onboarding Complete: ${firstQuest.title}`,
+    tasksCompleted: 1,
   });
 
   return list.map((q) =>
@@ -390,7 +420,7 @@ function autoCompleteFirstQuest(list: Task[], today: string, isoNow: string): Ta
   );
 }
 
-// ---------------- Boss Strike & HP Persistence ----------------
+// ---------------- Boss Strike & HP Persistence (Per-User Scoped) ----------------
 
 export function getBossState(): BossState {
   const initial: BossState = {
@@ -401,7 +431,7 @@ export function getBossState(): BossState {
   };
   if (typeof window === "undefined") return initial;
   try {
-    const raw = localStorage.getItem(BOSS_STORAGE_KEY);
+    const raw = localStorage.getItem(getBossStorageKey());
     if (raw) return JSON.parse(raw) as BossState;
   } catch (e) {
     console.error("Failed to read boss state:", e);
@@ -411,7 +441,7 @@ export function getBossState(): BossState {
 
 export function saveBossState(state: BossState) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(BOSS_STORAGE_KEY, JSON.stringify(state));
+  localStorage.setItem(getBossStorageKey(), JSON.stringify(state));
   window.dispatchEvent(new Event("nsn_boss_updated"));
 }
 
@@ -421,7 +451,6 @@ export function grantBossStrikes(strikesToAdd: number, passiveChipDamage: number
     saveBossState({ ...state, strikes: state.strikes + strikesToAdd });
     return;
   }
-  // Passive damage chips boss HP down to at least 25 HP so player still lands the finishing blow on /bosses
   const nextHp = passiveChipDamage > 0 ? Math.max(25, state.hp - passiveChipDamage) : state.hp;
   saveBossState({
     ...state,

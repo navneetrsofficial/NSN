@@ -12,12 +12,21 @@ import {
   Settings,
   Swords,
   Bell,
-  Search,
   Sparkles,
+  CheckCheck,
+  Flame,
+  Trophy,
+  CheckCircle2,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  fetchNotifications,
+  markNotificationRead,
+  type NotificationItem,
+} from "@/lib/activity-store";
 import { DEFAULT_USER, getCurrentUser, getAvatarImage, type AuthUser } from "@/lib/auth-store";
 import { subscribeRewards, type RewardPopup } from "@/lib/rewards";
 import { cn } from "@/lib/utils";
@@ -88,15 +97,53 @@ export function PageHeader({
   );
 }
 
+function formatNotificationTime(iso: string): string {
+  if (!iso) return "";
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 60) return "Just now";
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [currentUser, setCurrentUser] = useState<AuthUser>(DEFAULT_USER);
   const [popups, setPopups] = useState<RewardPopup[]>([]);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loadingNotifs, setLoadingNotifs] = useState(false);
+
+  const loadNotifications = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoadingNotifs(true);
+    const data = await fetchNotifications();
+    setNotifications(data.notifications);
+    setUnreadCount(data.unread_count);
+    if (showSpinner) setLoadingNotifs(false);
+  }, []);
 
   useEffect(() => {
     setCurrentUser(getCurrentUser());
-    const handleUpdate = () => setCurrentUser(getCurrentUser());
+    void loadNotifications();
+
+    const handleUpdate = () => {
+      setCurrentUser(getCurrentUser());
+      void loadNotifications();
+    };
+    const handleNotifUpdate = () => {
+      void loadNotifications();
+    };
+
     window.addEventListener("nsn_user_updated", handleUpdate);
+    window.addEventListener("nsn_notifications_updated", handleNotifUpdate);
+
+    const pollTimer = setInterval(() => {
+      void loadNotifications();
+    }, 30000);
 
     const unsub = subscribeRewards((reward) => {
       setPopups((prev) => [...prev, reward]);
@@ -107,9 +154,27 @@ export function AppShell({ children }: { children: ReactNode }) {
 
     return () => {
       window.removeEventListener("nsn_user_updated", handleUpdate);
+      window.removeEventListener("nsn_notifications_updated", handleNotifUpdate);
+      clearInterval(pollTimer);
       unsub();
     };
-  }, []);
+  }, [loadNotifications]);
+
+  const handleMarkAllRead = async () => {
+    if (unreadCount === 0) return;
+    setUnreadCount(0);
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    await markNotificationRead();
+  };
+
+  const handleMarkOneRead = async (item: NotificationItem) => {
+    if (item.is_read) return;
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n))
+    );
+    setUnreadCount((c) => Math.max(0, c - 1));
+    await markNotificationRead(item.id);
+  };
 
   const avatarImg = getAvatarImage(currentUser.avatarId);
 
@@ -202,21 +267,125 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="ml-auto flex items-center gap-3">
-            <button
-              type="button"
-              className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-              aria-label="Search"
+            <Popover
+              open={notifOpen}
+              onOpenChange={(open) => {
+                setNotifOpen(open);
+                if (open) void loadNotifications(notifications.length === 0);
+              }}
             >
-              <Search className="size-4" strokeWidth={1.75} />
-            </button>
-            <button
-              type="button"
-              className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-              aria-label="Notifications"
-            >
-              <Bell className="size-4" strokeWidth={1.75} />
-              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-gold" />
-            </button>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="relative cursor-pointer rounded-md p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  aria-label="Notifications"
+                >
+                  <Bell className="size-4" strokeWidth={1.75} />
+                  {unreadCount > 0 && (
+                    <span
+                      data-testid="unread-badge"
+                      className="absolute -right-0.5 -top-0.5 flex min-w-4 h-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-black"
+                    >
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="w-80 sm:w-96 border-border bg-surface p-0 shadow-2xl"
+              >
+                <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-foreground">Notifications</span>
+                    {unreadCount > 0 && (
+                      <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-gold">
+                        {unreadCount} new
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleMarkAllRead}
+                    disabled={unreadCount === 0}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-gold transition-colors hover:bg-gold/10 disabled:cursor-default disabled:opacity-40"
+                  >
+                    <CheckCheck className="size-3.5" />
+                    Mark all read
+                  </button>
+                </div>
+
+                <div className="max-h-80 overflow-y-auto divide-y divide-border/60">
+                  {loadingNotifs ? (
+                    <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                      Loading notifications...
+                    </div>
+                  ) : notifications.length === 0 ? (
+                    <div className="px-4 py-8 text-center">
+                      <Bell className="mx-auto size-6 text-muted-foreground/50" />
+                      <p className="mt-2 text-xs font-medium text-foreground">All caught up</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Friend requests, project invites, level-ups, and quest updates appear here.
+                      </p>
+                    </div>
+                  ) : (
+                    notifications.map((item) => {
+                      const Icon =
+                        item.notification_type === "streak"
+                          ? Flame
+                          : item.notification_type === "achievement"
+                          ? Trophy
+                          : item.notification_type === "quest"
+                          ? CheckCircle2
+                          : Sparkles;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => void handleMarkOneRead(item)}
+                          className={cn(
+                            "flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2/80",
+                            !item.is_read && "bg-gold/[0.04]"
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border",
+                              !item.is_read
+                                ? "border-gold/40 bg-gold/15 text-gold"
+                                : "border-border bg-surface-2 text-muted-foreground"
+                            )}
+                          >
+                            <Icon className="size-3.5" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={cn(
+                                  "truncate text-xs font-medium",
+                                  !item.is_read ? "text-foreground" : "text-muted-foreground"
+                                )}
+                              >
+                                {item.title}
+                              </span>
+                              <span className="shrink-0 text-[10px] text-muted-foreground/80">
+                                {formatNotificationTime(item.created_at)}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                              {item.message}
+                            </p>
+                          </div>
+                          {!item.is_read && (
+                            <span className="mt-1.5 size-2 shrink-0 rounded-full bg-gold" />
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
             <Link to="/profile" className="flex items-center gap-2.5 pl-1 group">
               <div className="hidden text-right sm:block">
                 <div className="text-sm font-medium leading-tight text-foreground group-hover:text-gold transition-colors">

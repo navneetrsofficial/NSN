@@ -1,4 +1,6 @@
 from django.utils import timezone
+from apps.analytics.services.analytics_service import AnalyticsService
+from apps.notifications.services.notification_service import NotificationService
 from apps.xp_system.models.stats import UserStats
 from apps.xp_system.services.xp_service import XPService
 from apps.streaks.models.streak import UserStreak
@@ -57,6 +59,21 @@ class TaskCompletionService:
 
         streak, _ = UserStreak.objects.get_or_create(user=user)
         streak_res = StreakService.record_activity(streak, client_date)
+
+        AnalyticsService.record_activity(
+            user,
+            tasks_completed=1,
+            xp_earned=xp_gained,
+            coins_earned=coins_gained,
+            client_date=client_date,
+        )
+        if xp_res["leveled_up"]:
+            NotificationService.dispatch(
+                user,
+                title=f"Level {xp_res['new_level']} Reached!",
+                message=f"You leveled up by completing '{task.title}'.",
+                notification_type="achievement",
+            )
 
         return {
             "status": "completed",

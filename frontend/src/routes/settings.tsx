@@ -23,12 +23,14 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
   AVATAR_OPTIONS,
+  DEFAULT_USER,
   PET_OPTIONS,
   getCurrentUser,
   getAvatarImage,
   getPetImage,
   removeAccessToken,
   saveCurrentUser,
+  updateProfileOnBackend,
   type AuthUser,
 } from "@/lib/auth-store";
 import { awardRewards, isSoundEnabled, playAudioEffect, setSoundEnabled } from "@/lib/rewards";
@@ -57,19 +59,29 @@ const THEMES = [
 
 function SettingsPage() {
   const navigate = useNavigate();
-  const [user, setUser] = useState<AuthUser>(getCurrentUser());
-  const [selectedAvatar, setSelectedAvatar] = useState(user.avatarId);
-  const [selectedPet, setSelectedPet] = useState(user.petSpecies);
-  const [petName, setPetName] = useState(user.petName || "Companion");
-  const [selectedTheme, setSelectedTheme] = useState(user.theme || "gothic-noir");
-  const [soundOn, setSoundOn] = useState(isSoundEnabled());
-  const [email, setEmail] = useState(user.email || `${user.username}@nsn.realm`);
+  const [user, setUser] = useState<AuthUser>(DEFAULT_USER);
+  const [selectedAvatar, setSelectedAvatar] = useState(DEFAULT_USER.avatarId);
+  const [selectedPet, setSelectedPet] = useState(DEFAULT_USER.petSpecies);
+  const [petName, setPetName] = useState(DEFAULT_USER.petName);
+  const [selectedTheme, setSelectedTheme] = useState(DEFAULT_USER.theme);
+  const [soundOn, setSoundOn] = useState(true);
+  const [email, setEmail] = useState("");
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   useEffect(() => {
-    const handleUpdate = () => setUser(getCurrentUser());
-    window.addEventListener("nsn_user_updated", handleUpdate);
-    return () => window.removeEventListener("nsn_user_updated", handleUpdate);
+    const sync = () => {
+      const current = getCurrentUser();
+      setUser(current);
+      setSelectedAvatar(current.avatarId);
+      setSelectedPet(current.petSpecies);
+      setPetName(current.petName || "Companion");
+      setSelectedTheme(current.theme || "Gothic Noir");
+      setEmail(current.email || "");
+    };
+    sync();
+    setSoundOn(isSoundEnabled());
+    window.addEventListener("nsn_user_updated", sync);
+    return () => window.removeEventListener("nsn_user_updated", sync);
   }, []);
 
   const handleToggleSound = (checked: boolean) => {
@@ -93,6 +105,14 @@ function SettingsPage() {
 
     saveCurrentUser(updatedUser);
     setSoundEnabled(soundOn);
+    updateProfileOnBackend({
+      avatar_preset: selectedAvatar,
+      pet_species: selectedPet,
+      pet_name: petName.trim() || user.petName,
+      theme_preference: selectedTheme,
+      email: email.trim(),
+      sound_enabled: soundOn,
+    });
 
     playAudioEffect("chime");
     awardRewards({

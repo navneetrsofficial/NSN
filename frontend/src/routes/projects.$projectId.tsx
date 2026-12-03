@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -10,6 +10,9 @@ import {
   XCircle,
   Users,
   Check,
+  Video,
+  Upload,
+  ExternalLink,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -33,35 +36,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { chat as defaultChat, statusLabel, type ProjectTask, type Member } from "@/lib/nsn-data";
+import { statusLabel, type ProofKind, type ProjectTask } from "@/lib/nsn-data";
 import {
-  getProjectById,
-  addMemberToProject,
-  addTaskToProject,
+  addProjectMemberApi,
+  addProjectTaskApi,
+  fetchProjectDetailApi,
+  reviewProjectTaskApi,
+  sendProjectChatApi,
+  submitTaskProofApi,
+  updateProjectMeetingApi,
+  type ProjectDetailData,
 } from "@/lib/projects-store";
-import { getCurrentUser } from "@/lib/auth-store";
+import { fetchFriendsDataApi, type FriendEntry } from "@/lib/social-store";
 import { awardRewards, playAudioEffect } from "@/lib/rewards";
 
 export const Route = createFileRoute("/projects/$projectId")({
-  loader: ({ params }) => {
-    const project = getProjectById(params.projectId);
-    if (!project) throw notFound();
-    return { project };
-  },
-  head: ({ loaderData }) => {
-    if (!loaderData) {
-      return { meta: [{ title: "Project unavailable — TaskNest" }, { name: "robots", content: "noindex" }] };
-    }
-    const { project } = loaderData;
-    return {
-      meta: [
-        { title: `${project.name} — TaskNest` },
-        { name: "description", content: project.about },
-        { property: "og:title", content: `${project.name} — TaskNest` },
-        { property: "og:description", content: project.about },
-      ],
-    };
-  },
+  head: () => ({
+    meta: [
+      { title: "Project Workspace — TaskNest" },
+      { property: "og:title", content: "Project Workspace — TaskNest" },
+    ],
+  }),
   component: ProjectDetail,
 });
 
@@ -74,11 +69,13 @@ const statusTone: Record<ProjectTask["status"], string> = {
 };
 
 function ProjectDetail() {
-  const { project: initialProject } = Route.useLoaderData();
-  const [project, setProject] = useState(initialProject);
-  const [tasks, setTasks] = useState(initialProject.tasks);
-  const [members, setMembers] = useState<Member[]>(initialProject.members);
-  const [chatMessages, setChatMessages] = useState(defaultChat);
+  const { projectId } = Route.useParams();
+  const [project, setProject] = useState<ProjectDetailData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [friendsList, setFriendsList] = useState<FriendEntry[]>([]);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Chat state
   const [chatInput, setChatInput] = useState("");
 
   // Add Member Modal State
@@ -93,100 +90,188 @@ function ProjectDetail() {
   const [taskAssignee, setTaskAssignee] = useState("");
   const [taskXp, setTaskXp] = useState(100);
 
+  // Submit Proof Modal State
+  const [proofTask, setProofTask] = useState<ProjectTask | null>(null);
+  const [proofKind, setProofKind] = useState<ProofKind>("GitHub");
+  const [proofLabel, setProofLabel] = useState("");
+
+  // Meeting Modal State
+  const [isMeetingOpen, setIsMeetingOpen] = useState(false);
+  const [meetingDraft, setMeetingDraft] = useState("");
+
+  const loadDetail = async () => {
+    setLoading(true);
+    try {
+      const [proj, friendsRes] = await Promise.all([
+        fetchProjectDetailApi(projectId),
+        fetchFriendsDataApi().catch(() => ({ friends: [] })),
+      ]);
+      setProject(proj);
+      setMeetingDraft(proj?.meetingLink || "");
+      setFriendsList(friendsRes.friends || []);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const updated = getProjectById(initialProject.id);
-    if (updated) {
+    loadDetail();
+  }, [projectId]);
+
+  const showErr = (msg: string) => {
+    setActionError(msg);
+    setTimeout(() => setActionError(null), 4000);
+  };
+
+  const handleReviewStatus = async (taskId: string, status: ProjectTask["status"], taskObj: ProjectTask) => {
+    if (!project) return;
+    try {
+      const updated = await reviewProjectTaskApi(project.id, taskId, status);
       setProject(updated);
-      setTasks(updated.tasks);
-      setMembers(updated.members);
+      if (status === "done") {
+        playAudioEffect("chime");
+        awardRewards({
+          xp: taskObj.xp,
+          gold: Math.round(taskObj.xp / 3),
+          message: `Task Verified: ${taskObj.title}`,
+        });
+      } else {
+        playAudioEffect("click");
+      }
+    } catch (err) {
+      showErr(err instanceof Error ? err.message : "Could not update task status.");
     }
-  }, [initialProject.id]);
+  };
 
-  const setStatus = (id: string, status: ProjectTask["status"]) => {
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id === id) {
-          if (status === "done") {
-            playAudioEffect("chime");
-            awardRewards({
-              xp: t.xp,
-              gold: Math.round(t.xp / 3),
-              message: `Task Verified: ${t.title}`,
-            });
-          }
-          return { ...t, status };
-        }
-        return t;
-      })
+  const handleAddMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!project || (!memberName.trim() && !memberId.trim())) return;
+    try {
+      const updated = await addProjectMemberApi(project.id, {
+        name: memberName.trim() || memberId.trim(),
+        role: memberRole,
+        nsnId: memberId.trim(),
+      });
+      setProject(updated);
+      playAudioEffect("click");
+      setMemberName("");
+      setMemberId("");
+      setIsMemberModalOpen(false);
+    } catch (err) {
+      showErr(err instanceof Error ? err.message : "Could not add member.");
+    }
+  };
+
+  const handleInviteFriend = async (f: FriendEntry) => {
+    if (!project) return;
+    try {
+      const updated = await addProjectMemberApi(project.id, {
+        name: f.username,
+        role: "Member",
+        nsnId: f.nsnId,
+      });
+      setProject(updated);
+      playAudioEffect("click");
+    } catch (err) {
+      showErr(err instanceof Error ? err.message : "Could not add friend.");
+    }
+  };
+
+  const handleAddTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!project || !taskTitle.trim()) return;
+    const assignee = taskAssignee || project.members[0]?.name || "Leader";
+    try {
+      const updated = await addProjectTaskApi(project.id, {
+        title: taskTitle.trim(),
+        assignee,
+        xp: taskXp,
+      });
+      setProject(updated);
+      playAudioEffect("click");
+      setTaskTitle("");
+      setIsTaskModalOpen(false);
+    } catch (err) {
+      showErr(err instanceof Error ? err.message : "Could not assign task.");
+    }
+  };
+
+  const handleSubmitProof = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!project || !proofTask || !proofLabel.trim()) return;
+    try {
+      const updated = await submitTaskProofApi(project.id, proofTask.id, {
+        kind: proofKind,
+        label: proofLabel.trim(),
+      });
+      setProject(updated);
+      playAudioEffect("chime");
+      setProofTask(null);
+      setProofLabel("");
+    } catch (err) {
+      showErr(err instanceof Error ? err.message : "Could not submit proof.");
+    }
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!project || !chatInput.trim()) return;
+    try {
+      const updated = await sendProjectChatApi(project.id, chatInput.trim());
+      setProject(updated);
+      setChatInput("");
+      playAudioEffect("click");
+    } catch (err) {
+      showErr(err instanceof Error ? err.message : "Could not send message.");
+    }
+  };
+
+  const handleSaveMeeting = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!project) return;
+    try {
+      const link = meetingDraft.trim() || `https://meet.jit.si/tasknest-${project.id.slice(0, 8)}`;
+      const updated = await updateProjectMeetingApi(project.id, link);
+      setProject(updated);
+      setMeetingDraft(updated.meetingLink || link);
+      playAudioEffect("click");
+      setIsMeetingOpen(false);
+    } catch (err) {
+      showErr(err instanceof Error ? err.message : "Could not save meeting link.");
+    }
+  };
+
+  if (loading) {
+    return (
+      <AppShell>
+        <div className="panel p-8 text-center text-sm text-muted-foreground">
+          Loading project workspace...
+        </div>
+      </AppShell>
     );
-  };
+  }
 
-  const handleAddMember = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!memberName.trim()) return;
+  if (!project) {
+    return (
+      <AppShell>
+        <Link
+          to="/projects"
+          className="mb-4 inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-gold"
+        >
+          <ArrowLeft className="size-3.5" /> Back to Projects
+        </Link>
+        <div className="panel p-8 text-center text-sm text-muted-foreground">
+          Project not found or you do not have access to this workspace.
+        </div>
+      </AppShell>
+    );
+  }
 
-    addMemberToProject(project.id, {
-      name: memberName.trim(),
-      role: memberRole,
-      nsnId: memberId.trim() || undefined,
-    });
-
-    const refreshed = getProjectById(project.id);
-    if (refreshed) {
-      setMembers(refreshed.members);
-      setProject(refreshed);
-    }
-
-    playAudioEffect("click");
-    awardRewards({
-      xp: 40,
-      gold: 15,
-      message: `Teammate Added: ${memberName.trim()}`,
-    });
-
-    setMemberName("");
-    setMemberId("");
-    setIsMemberModalOpen(false);
-  };
-
-  const handleAddTask = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!taskTitle.trim()) return;
-
-    const assignee = taskAssignee || (members[0]?.name || "Unassigned");
-    addTaskToProject(project.id, {
-      title: taskTitle.trim(),
-      assignee,
-      xp: taskXp,
-    });
-
-    const refreshed = getProjectById(project.id);
-    if (refreshed) {
-      setTasks(refreshed.tasks);
-      setProject(refreshed);
-    }
-
-    playAudioEffect("click");
-    setTaskTitle("");
-    setIsTaskModalOpen(false);
-  };
-
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!chatInput.trim()) return;
-
-    const currentUser = getCurrentUser();
-    const newMsg = {
-      who: currentUser.name || "Navneet",
-      text: chatInput.trim(),
-      when: "Just now",
-    };
-
-    setChatMessages((prev) => [...prev, newMsg]);
-    setChatInput("");
-    playAudioEffect("click");
-  };
-
+  const tasks = project.tasks || [];
+  const members = project.members || [];
+  const chatMessages = project.chat || [];
   const review = tasks.filter((t) => t.status === "in_review");
 
   return (
@@ -220,27 +305,36 @@ function ProjectDetail() {
         }
       />
 
+      {actionError && (
+        <div className="mb-4 rounded-lg border border-ember/40 bg-ember/10 px-4 py-2.5 text-xs text-ember">
+          {actionError}
+        </div>
+      )}
+
       <Tabs defaultValue="overview">
         <TabsList className="bg-surface">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="tasks">Tasks ({tasks.length})</TabsTrigger>
           <TabsTrigger value="verification">Verification ({review.length})</TabsTrigger>
           <TabsTrigger value="members">Members ({members.length})</TabsTrigger>
-          <TabsTrigger value="chat">Chat</TabsTrigger>
+          <TabsTrigger value="chat">Chat ({chatMessages.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="mt-5 grid gap-5 lg:grid-cols-[1fr_300px]">
           <div className="panel p-5">
             <h2 className="text-base font-semibold text-foreground">About Project</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{project.about}</p>
-            
+
             <div className="mt-6">
               <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
                 <span>Progress Milestone</span>
                 <span>{project.progress}% completed</span>
               </div>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
-                <div className="h-full rounded-full bg-gold transition-all duration-500" style={{ width: `${project.progress}%` }} />
+                <div
+                  className="h-full rounded-full bg-gold transition-all duration-500"
+                  style={{ width: `${project.progress}%` }}
+                />
               </div>
             </div>
 
@@ -271,6 +365,23 @@ function ProjectDetail() {
               >
                 <UserPlus className="size-4 mr-2 text-gold" /> Invite Members
               </Button>
+              <Button
+                variant="outline"
+                onClick={() => setIsMeetingOpen(true)}
+                className="w-full justify-start cursor-pointer border-border hover:border-gold/50"
+              >
+                <Video className="size-4 mr-2 text-gold" /> {project.meetingLink ? "Squad Meeting Room" : "Set Meeting Link"}
+              </Button>
+              {project.meetingLink && (
+                <a
+                  href={project.meetingLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-jade/40 bg-jade/10 py-2 text-xs font-medium text-jade hover:bg-jade/20"
+                >
+                  Join Active Call <ExternalLink className="size-3.5" />
+                </a>
+              )}
             </div>
           </div>
         </TabsContent>
@@ -287,11 +398,29 @@ function ProjectDetail() {
                   <div className="text-sm font-medium text-foreground">{task.title}</div>
                   <div className="mt-1 text-[11px] text-muted-foreground">
                     Assigned to: <strong className="text-foreground">{task.assignee}</strong> · +{task.xp} XP
+                    {task.proof && (
+                      <span className="ml-2 text-gold">· Proof: {task.proof.label}</span>
+                    )}
                   </div>
                 </div>
-                <Badge variant="outline" className={statusTone[task.status]}>
-                  {statusLabel[task.status]}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  {task.status !== "done" && task.status !== "in_review" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setProofTask(task);
+                        setProofLabel("");
+                      }}
+                      className="border-gold/40 text-gold hover:bg-gold/10 cursor-pointer text-xs"
+                    >
+                      <Upload className="size-3.5 mr-1" /> Submit Proof
+                    </Button>
+                  )}
+                  <Badge variant="outline" className={statusTone[task.status]}>
+                    {statusLabel[task.status]}
+                  </Badge>
+                </div>
               </div>
             ))
           )}
@@ -299,11 +428,11 @@ function ProjectDetail() {
 
         <TabsContent value="verification" className="mt-5 space-y-3">
           <p className="text-sm text-muted-foreground">
-            Submitted proof waiting for the team leader&apos;s decision.
+            Submitted proof waiting for verification.
           </p>
           {review.length === 0 && (
             <div className="panel p-6 text-center text-sm text-muted-foreground">
-              Nothing left to review. All submitted milestones are verified!
+              Nothing waiting in review. Team members can click &ldquo;Submit Proof&rdquo; on any task to send work here.
             </div>
           )}
           {review.map((task) => (
@@ -329,21 +458,21 @@ function ProjectDetail() {
 
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button
-                  onClick={() => setStatus(task.id, "done")}
+                  onClick={() => handleReviewStatus(task.id, "done", task)}
                   className="bg-jade text-primary-foreground hover:bg-jade/85 cursor-pointer text-xs"
                 >
                   <CheckCircle2 className="size-4 mr-1" /> Approve & Award XP
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={() => setStatus(task.id, "changes")}
+                  onClick={() => handleReviewStatus(task.id, "changes", task)}
                   className="cursor-pointer text-xs"
                 >
                   <RotateCcw className="size-4 mr-1" /> Request Changes
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={() => setStatus(task.id, "todo")}
+                  onClick={() => handleReviewStatus(task.id, "todo", task)}
                   className="border-ember/50 text-ember cursor-pointer text-xs"
                 >
                   <XCircle className="size-4 mr-1" /> Reject
@@ -387,17 +516,23 @@ function ProjectDetail() {
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
               <MessageSquare className="size-4 text-gold" /> Project Chat
             </h2>
-            <ul className="mt-4 space-y-3">
-              {chatMessages.map((m, i) => (
-                <li key={i} className="rounded-md border border-border bg-surface-2/50 p-3">
-                  <div className="flex justify-between text-[11px] text-muted-foreground">
-                    <span className="font-semibold text-gold">{m.who}</span>
-                    <span>{m.when}</span>
-                  </div>
-                  <p className="mt-1 text-sm text-foreground">{m.text}</p>
-                </li>
-              ))}
-            </ul>
+            {chatMessages.length === 0 ? (
+              <p className="mt-4 text-xs text-muted-foreground">
+                No messages yet. Start the conversation with your teammates!
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {chatMessages.map((m, i) => (
+                  <li key={m.id || i} className="rounded-md border border-border bg-surface-2/50 p-3">
+                    <div className="flex justify-between text-[11px] text-muted-foreground">
+                      <span className="font-semibold text-gold">{m.who}</span>
+                      <span>{m.when}</span>
+                    </div>
+                    <p className="mt-1 text-sm text-foreground">{m.text}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
             <form onSubmit={handleSendMessage} className="mt-4 flex gap-2">
               <Input
                 value={chatInput}
@@ -421,20 +556,40 @@ function ProjectDetail() {
               <Users className="size-5 text-gold" /> Add Team Member
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Invite a squad member by their name, role, and TaskNest ID.
+              Invite a registered user by their username or 7-digit TaskNest ID so this project appears on their dashboard too.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleAddMember} className="space-y-4 pt-2">
+          {friendsList.length > 0 && (
+            <div className="space-y-1.5 border-b border-border/60 pb-3">
+              <div className="text-[11px] font-medium text-muted-foreground">Quick-Add Friend</div>
+              <div className="flex flex-wrap gap-1.5">
+                {friendsList.map((f) => (
+                  <Button
+                    key={f.nsnId}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleInviteFriend(f)}
+                    className="h-7 text-xs border-gold/40 hover:bg-gold/10 cursor-pointer"
+                  >
+                    + {f.name} ({f.nsnId})
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={handleAddMember} className="space-y-4 pt-1">
             <div className="space-y-1.5">
               <label htmlFor="member-name" className="text-xs font-medium">
-                Member Name <span className="text-gold">*</span>
+                Username or Name <span className="text-gold">*</span>
               </label>
               <Input
                 id="member-name"
                 value={memberName}
                 onChange={(e) => setMemberName(e.target.value)}
-                placeholder="e.g. Diya, Rohan, Aarav"
+                placeholder="Registered username (or display name)"
                 className="border-border bg-surface-2 text-sm focus-visible:ring-gold"
                 autoFocus
               />
@@ -461,13 +616,14 @@ function ProjectDetail() {
 
             <div className="space-y-1.5">
               <label htmlFor="member-id" className="text-xs font-medium">
-                TaskNest User ID <span className="text-muted-foreground">(Optional)</span>
+                TaskNest User ID <span className="text-muted-foreground">(7-digit ID, optional)</span>
               </label>
               <Input
                 id="member-id"
                 value={memberId}
                 onChange={(e) => setMemberId(e.target.value)}
                 placeholder="e.g. 5567012"
+                maxLength={7}
                 className="border-border bg-surface-2 text-sm focus-visible:ring-gold"
               />
             </div>
@@ -520,7 +676,7 @@ function ProjectDetail() {
               <label htmlFor="task-assignee" className="text-xs font-medium">
                 Assignee
               </label>
-              <Select value={taskAssignee || (members[0]?.name || "")} onValueChange={setTaskAssignee}>
+              <Select value={taskAssignee || members[0]?.name || ""} onValueChange={setTaskAssignee}>
                 <SelectTrigger id="task-assignee" className="border-border bg-surface-2 text-sm focus:ring-gold">
                   <SelectValue placeholder="Select team member" />
                 </SelectTrigger>
@@ -560,6 +716,89 @@ function ProjectDetail() {
               </Button>
               <Button type="submit" className="bg-gold text-primary-foreground hover:bg-gold-soft cursor-pointer">
                 Assign Task
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Submit Proof Modal */}
+      <Dialog open={Boolean(proofTask)} onOpenChange={(o) => !o && setProofTask(null)}>
+        <DialogContent className="max-w-md border-border bg-surface text-foreground shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-display">
+              <Upload className="size-5 text-gold" /> Submit Deliverable Proof
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Attach proof of work for <strong>{proofTask?.title}</strong> so the team leader can verify it.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmitProof} className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium">Proof Format</label>
+              <Select value={proofKind} onValueChange={(v) => setProofKind(v as ProofKind)}>
+                <SelectTrigger className="border-border bg-surface-2 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="border-border bg-surface text-foreground">
+                  <SelectItem value="GitHub">GitHub PR / Commit</SelectItem>
+                  <SelectItem value="Drive">Google Drive Link</SelectItem>
+                  <SelectItem value="Image">Screenshot / Image</SelectItem>
+                  <SelectItem value="PDF">PDF Document</SelectItem>
+                  <SelectItem value="Video">Demo Video</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium">Proof Link or Filename</label>
+              <Input
+                value={proofLabel}
+                onChange={(e) => setProofLabel(e.target.value)}
+                placeholder="e.g. github.com/org/repo/pull/12 or demo.png"
+                className="border-border bg-surface-2 text-sm focus-visible:ring-gold"
+                autoFocus
+              />
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setProofTask(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" className="bg-gold text-primary-foreground hover:bg-gold-soft cursor-pointer">
+                Submit for Review
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Meeting Link Modal */}
+      <Dialog open={isMeetingOpen} onOpenChange={setIsMeetingOpen}>
+        <DialogContent className="max-w-md border-border bg-surface text-foreground shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-display">
+              <Video className="size-5 text-gold" /> Squad Meeting Room
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Save a Google Meet, Zoom, or Jitsi link for your squad (leave blank to auto-generate a Jitsi room).
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveMeeting} className="space-y-4 pt-2">
+            <Input
+              value={meetingDraft}
+              onChange={(e) => setMeetingDraft(e.target.value)}
+              placeholder={`https://meet.jit.si/tasknest-${project.id.slice(0, 8)}`}
+              className="border-border bg-surface-2 text-sm focus-visible:ring-gold"
+            />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsMeetingOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" className="bg-gold text-primary-foreground hover:bg-gold-soft cursor-pointer">
+                Save Meeting Room
               </Button>
             </DialogFooter>
           </form>

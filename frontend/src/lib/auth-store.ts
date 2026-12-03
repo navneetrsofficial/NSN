@@ -46,6 +46,7 @@ export type AuthUser = {
   email: string;
   nsnId: string;
   title: string;
+  bio?: string;
   level: number;
   xp: number;
   xpToNext: number;
@@ -62,24 +63,25 @@ export type AuthUser = {
 };
 
 export const DEFAULT_USER: AuthUser = {
-  username: "navneet",
-  name: "Navneet Sharma",
-  email: "navneet@nsn.realm",
-  nsnId: "4857291",
-  title: "New Challenger",
+  username: "guest",
+  name: "Adventurer",
+  email: "",
+  nsnId: "0000000",
+  title: "Challenger",
+  bio: "Leveling up daily through deep focus and relentless execution.",
   level: 1,
-  xp: 20,
+  xp: 0,
   xpToNext: 100,
-  gold: 250,
-  gems: 12,
+  gold: 100,
+  gems: 10,
   streak: 0,
   longestStreak: 0,
   lastStreakDate: null,
   avatarId: "cyber-warrior",
   petSpecies: "dragon",
-  petName: "Baby Dragon",
-  theme: "gothic-noir",
-  initials: "NS",
+  petName: "Cosmic Dragon",
+  theme: "Gothic Noir",
+  initials: "AD",
 };
 
 const STORAGE_KEY = "nsn_current_user";
@@ -91,7 +93,6 @@ export function getCurrentUser(): AuthUser {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AuthUser;
-      // Migrate legacy users that lacked strict lastStreakDate tracking so glitched streaks don't carry over
       if (parsed.lastStreakDate === undefined) {
         return {
           ...parsed,
@@ -127,12 +128,89 @@ export function setAccessToken(token: string) {
 export function removeAccessToken() {
   if (typeof window === "undefined") return;
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(STORAGE_KEY);
+  window.dispatchEvent(new Event("nsn_user_updated"));
+}
+
+async function hydrateUserFromBackend(accessToken: string, fallbackUsername: string): Promise<AuthUser | null> {
+  const now = new Date();
+  const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+  const [profileRes, streakRes, xpRes] = await Promise.all([
+    fetch(`${BACKEND_BASE}/auth/profile/`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+    fetch(`${BACKEND_BASE}/streaks/?client_date=${localDate}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }).catch(() => null),
+    fetch(`${BACKEND_BASE}/xp/stats/`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }).catch(() => null),
+  ]);
+
+  if (!profileRes.ok) return null;
+  const profileData = await profileRes.json();
+
+  let backendStreak = 0;
+  let backendLongest = 0;
+  let backendLastDate: string | null = null;
+  if (streakRes && streakRes.ok) {
+    const sData = await streakRes.json();
+    backendStreak = sData.current_streak ?? 0;
+    backendLongest = sData.longest_streak ?? 0;
+    backendLastDate = sData.last_active_date ?? null;
+  }
+
+  let backendLevel = 1;
+  let backendXp = 0;
+  let backendXpNext = 100;
+  let backendGold = 100;
+  let backendGems = 10;
+  if (xpRes && xpRes.ok) {
+    const xData = await xpRes.json();
+    backendLevel = xData.level ?? 1;
+    backendXp = xData.current_xp ?? 0;
+    backendXpNext = xData.xp_needed ?? 100;
+    backendGold = xData.coins ?? 100;
+    backendGems = xData.gems ?? 10;
+  }
+
+  const realUsername = profileData.username || fallbackUsername;
+  const displayName = profileData.display_name || realUsername;
+
+  const userObj: AuthUser = {
+    username: realUsername,
+    name: displayName,
+    email: profileData.email || `${realUsername}@tasknest.app`,
+    nsnId: profileData.nsn_id || Math.floor(1000000 + Math.random() * 9000000).toString(),
+    title: profileData.title || "Challenger",
+    bio: profileData.bio || "Leveling up daily through deep focus and relentless execution.",
+    level: backendLevel,
+    xp: backendXp,
+    xpToNext: backendXpNext,
+    gold: backendGold,
+    gems: backendGems,
+    streak: backendStreak,
+    longestStreak: backendLongest,
+    lastStreakDate: backendLastDate,
+    avatarId: profileData.avatar_preset || "cyber-warrior",
+    petSpecies: profileData.pet_species || "dragon",
+    petName: profileData.pet_name || "Cosmic Dragon",
+    theme: profileData.theme_preference || "Gothic Noir",
+    initials: displayName.slice(0, 2).toUpperCase(),
+  };
+
+  saveCurrentUser(userObj);
+  return userObj;
 }
 
 /**
- * Login user against Django backend
+ * Login user against Django backend (username or 7-digit TaskNest ID)
  */
-export async function loginUser(credentials: { username: string; password: string }): Promise<{ success: boolean; error?: string; user?: AuthUser }> {
+export async function loginUser(credentials: {
+  username: string;
+  password: string;
+}): Promise<{ success: boolean; error?: string; user?: AuthUser }> {
   try {
     const res = await fetch(`${BACKEND_BASE}/auth/token/`, {
       method: "POST",
@@ -147,91 +225,14 @@ export async function loginUser(credentials: { username: string; password: strin
       const data = await res.json();
       setAccessToken(data.access);
 
-      // Fetch user profile, XP stats, and streak from backend
       try {
-        const profileRes = await fetch(`${BACKEND_BASE}/auth/profile/`, {
-          headers: { Authorization: `Bearer ${data.access}` },
-        });
-        if (profileRes.ok) {
-          const profileData = await profileRes.json();
-          const now = new Date();
-          const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-
-          let backendStreak = 0;
-          let backendLongest = 0;
-          let backendLastDate: string | null = null;
-          let backendLevel = 1;
-          let backendXp = 20;
-          let backendXpNext = 100;
-          let backendGold = 250;
-          let backendGems = 12;
-
-          try {
-            const [streakRes, xpRes] = await Promise.all([
-              fetch(`${BACKEND_BASE}/streaks/?client_date=${localDate}`, {
-                headers: { Authorization: `Bearer ${data.access}` },
-              }),
-              fetch(`${BACKEND_BASE}/xp/`, {
-                headers: { Authorization: `Bearer ${data.access}` },
-              }),
-            ]);
-            if (streakRes.ok) {
-              const sData = await streakRes.json();
-              backendStreak = sData.current_streak ?? 0;
-              backendLongest = sData.longest_streak ?? 0;
-              backendLastDate = sData.last_active_date ?? null;
-            }
-            if (xpRes.ok) {
-              const xData = await xpRes.json();
-              backendLevel = xData.level ?? 1;
-              backendXp = xData.current_xp ?? 20;
-              backendXpNext = xData.xp_needed ?? 100;
-              backendGold = xData.coins ?? 250;
-              backendGems = xData.gems ?? 12;
-            }
-          } catch (syncErr) {
-            console.warn("Could not sync xp/streak on login:", syncErr);
-          }
-
-          const existingLocal = getCurrentUser();
-          const isSameUser = existingLocal.username.toLowerCase() === credentials.username.toLowerCase();
-
-          const userObj: AuthUser = {
-            username: credentials.username,
-            name: profileData.display_name || credentials.username,
-            email: `${credentials.username}@nsn.realm`,
-            nsnId: isSameUser ? existingLocal.nsnId : Math.floor(1000000 + Math.random() * 9000000).toString(),
-            title: profileData.title || "Vanguard",
-            level: backendLevel,
-            xp: backendXp,
-            xpToNext: backendXpNext,
-            gold: backendGold,
-            gems: backendGems,
-            streak: backendStreak,
-            longestStreak: backendLongest,
-            lastStreakDate: backendLastDate,
-            avatarId: profileData.avatar_preset || "cyber-warrior",
-            petSpecies: isSameUser ? existingLocal.petSpecies : "dragon",
-            petName: isSameUser ? existingLocal.petName : "Ignis",
-            theme: profileData.theme_preference || "gothic-noir",
-            initials: (credentials.username.slice(0, 2)).toUpperCase(),
-          };
-          saveCurrentUser(userObj);
-          return { success: true, user: userObj };
+        const hydrated = await hydrateUserFromBackend(data.access, credentials.username);
+        if (hydrated) {
+          return { success: true, user: hydrated };
         }
       } catch (err) {
-        console.warn("Could not fetch profile, using fallback:", err);
+        console.warn("Could not fetch profile:", err);
       }
-
-      // If profile endpoint didn't respond, synthesize based on username
-      const localUser = getCurrentUser();
-      const updatedUser: AuthUser = {
-        ...localUser,
-        username: credentials.username,
-        name: credentials.username,
-      };
-      saveCurrentUser(updatedUser);
-      return { success: true, user: updatedUser };
     }
 
     if (res.status === 401 || res.status === 400) {
@@ -246,94 +247,109 @@ export async function loginUser(credentials: { username: string; password: strin
       error: "Unable to verify credentials with server. Please try again.",
     };
   } catch (err) {
-    // If backend is unreachable, check if user exists in local storage
-    console.warn("Backend auth fetch failed, checking local credentials:", err);
-    const existing = getCurrentUser();
-    if (existing && existing.username.toLowerCase() === credentials.username.toLowerCase()) {
-      return { success: true, user: existing };
-    }
+    console.warn("Backend auth fetch failed:", err);
     return {
       success: false,
-      error: "Account not found. Please create an account first to begin your adventure.",
+      error: "Cannot reach the TaskNest server. Make sure the backend is running on port 8000.",
     };
   }
 }
 
 /**
- * Register user in Django backend and save character choice
+ * Register user in Django backend and save character & pet choice
  */
 export async function registerUser(details: {
   username: string;
   email: string;
-  password?: string;
+  password: string;
   avatarId: string;
   petSpecies: string;
   petName?: string;
   theme?: string;
 }): Promise<{ success: boolean; error?: string; user?: AuthUser }> {
   try {
-    const password = details.password || "NsnSecure2026!";
     const res = await fetch(`${BACKEND_BASE}/auth/register/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         username: details.username,
         email: details.email,
-        password: password,
+        password: details.password,
       }),
     });
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data.tokens?.access) {
-        setAccessToken(data.tokens.access);
-      }
+    const data = await res.json().catch(() => ({}));
 
-      // Update profile with avatar & theme
-      try {
-        await fetch(`${BACKEND_BASE}/auth/profile/`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${data.tokens?.access}`,
-          },
-          body: JSON.stringify({
-            display_name: details.username,
-            avatar_preset: details.avatarId,
-            theme_preference: details.theme || "gothic-noir",
-          }),
-        });
-      } catch (e) {
-        console.warn("Failed to patch profile on backend:", e);
+    if (!res.ok) {
+      const firstErr =
+        data?.username?.[0] ||
+        data?.email?.[0] ||
+        data?.password?.[0] ||
+        data?.detail ||
+        "Registration failed. Try a different username or a password of at least 6 characters.";
+      return { success: false, error: firstErr };
+    }
+
+    const access = data.tokens?.access;
+    if (access) {
+      setAccessToken(access);
+      const petObj = PET_OPTIONS.find((p) => p.id === details.petSpecies) ?? PET_OPTIONS[0];
+      const chosenPetName = details.petName?.trim() || (petObj ? petObj.name : "Cosmic Dragon");
+
+      await fetch(`${BACKEND_BASE}/auth/profile/`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${access}`,
+        },
+        body: JSON.stringify({
+          display_name: details.username,
+          avatar_preset: details.avatarId,
+          pet_species: details.petSpecies,
+          pet_name: chosenPetName,
+          theme_preference: details.theme || "Gothic Noir",
+        }),
+      }).catch((e) => console.warn("Profile patch warning:", e));
+
+      const hydrated = await hydrateUserFromBackend(access, details.username);
+      if (hydrated) {
+        return { success: true, user: hydrated };
       }
     }
+
+    return { success: false, error: "Could not complete registration." };
   } catch (err) {
-    console.warn("Backend register API unreachable, continuing with local registration:", err);
+    console.warn("Backend register API unreachable:", err);
+    return {
+      success: false,
+      error: "Cannot reach the TaskNest server. Make sure the backend is running on port 8000.",
+    };
   }
+}
 
-  // Create active user with selected attributes
-  const petObj = PET_OPTIONS.find((p) => p.id === details.petSpecies) ?? PET_OPTIONS[0];
-  const newUser: AuthUser = {
-    username: details.username,
-    name: details.username,
-    email: details.email,
-    nsnId: Math.floor(1000000 + Math.random() * 9000000).toString(),
-    title: "Challenger",
-    level: 1,
-    xp: 20,
-    xpToNext: 100,
-    gold: 250,
-    gems: 12,
-    streak: 0,
-    longestStreak: 0,
-    lastStreakDate: null,
-    avatarId: details.avatarId,
-    petSpecies: details.petSpecies,
-    petName: details.petName || (petObj ? petObj.name : "Companion"),
-    theme: details.theme || "gothic-noir",
-    initials: details.username.slice(0, 2).toUpperCase(),
-  };
-
-  saveCurrentUser(newUser);
-  return { success: true, user: newUser };
+export async function updateProfileOnBackend(updates: {
+  display_name?: string;
+  title?: string;
+  bio?: string;
+  avatar_preset?: string;
+  pet_species?: string;
+  pet_name?: string;
+  theme_preference?: string;
+  email?: string;
+  sound_enabled?: boolean;
+}) {
+  const token = getAccessToken();
+  if (!token) return;
+  try {
+    await fetch(`${BACKEND_BASE}/auth/profile/`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(updates),
+    });
+  } catch (e) {
+    console.warn("Failed to sync profile update to server:", e);
+  }
 }

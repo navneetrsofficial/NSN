@@ -36,7 +36,11 @@ function TasksPage() {
     setList(getAllQuests());
     const syncTasks = () => setList(getAllQuests());
     window.addEventListener("nsn_tasks_updated", syncTasks);
-    return () => window.removeEventListener("nsn_tasks_updated", syncTasks);
+    window.addEventListener("nsn_user_updated", syncTasks);
+    return () => {
+      window.removeEventListener("nsn_tasks_updated", syncTasks);
+      window.removeEventListener("nsn_user_updated", syncTasks);
+    };
   }, []);
 
   const add = () => {

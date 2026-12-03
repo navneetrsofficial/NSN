@@ -7,7 +7,8 @@ import heroCastle from "@/assets/hero-castle.jpg";
 import { AppShell, Meter, PageHeader, StatCard } from "@/components/nsn/AppShell";
 import { StreakCountdownCard, VerifiedQuestList } from "@/components/nsn/QuestSystem";
 import { DEFAULT_USER, getCurrentUser, getPetImage, type AuthUser } from "@/lib/auth-store";
-import { achievements, pet as defaultPet, tasks as seedTasks, weeklyProgress, type Task } from "@/lib/nsn-data";
+import { buildLocalAnalyticsFallback, fetchAnalyticsSummary } from "@/lib/activity-store";
+import { achievements, pet as defaultPet, tasks as seedTasks, type Task } from "@/lib/nsn-data";
 import { getAllQuests } from "@/lib/quest-store";
 
 export const Route = createFileRoute("/dashboard")({
@@ -28,18 +29,36 @@ export const Route = createFileRoute("/dashboard")({
 function Dashboard() {
   const [currentUser, setCurrentUser] = useState<AuthUser>(DEFAULT_USER);
   const [taskList, setTaskList] = useState<Task[]>(seedTasks);
+  const [weeklySeries, setWeeklySeries] = useState<{ day: string; xp: number }[]>(() =>
+    buildLocalAnalyticsFallback("weekly", [], DEFAULT_USER).xp_series.map((p) => ({
+      day: p.label,
+      xp: p.xp,
+    }))
+  );
 
   useEffect(() => {
-    setCurrentUser(getCurrentUser());
-    setTaskList(getAllQuests());
-    const handleUserUpdate = () => setCurrentUser(getCurrentUser());
-    const handleTasksUpdate = () => setTaskList(getAllQuests());
+    const syncDashboardData = async () => {
+      const user = getCurrentUser();
+      const quests = getAllQuests();
+      setCurrentUser(user);
+      setTaskList(quests);
+      const summary = await fetchAnalyticsSummary("weekly");
+      const source = summary || buildLocalAnalyticsFallback("weekly", quests, user);
+      setWeeklySeries(source.xp_series.map((p) => ({ day: p.label, xp: p.xp })));
+    };
 
-    window.addEventListener("nsn_user_updated", handleUserUpdate);
-    window.addEventListener("nsn_tasks_updated", handleTasksUpdate);
+    void syncDashboardData();
+    const handleRefresh = () => {
+      void syncDashboardData();
+    };
+
+    window.addEventListener("nsn_user_updated", handleRefresh);
+    window.addEventListener("nsn_tasks_updated", handleRefresh);
+    window.addEventListener("nsn_analytics_updated", handleRefresh);
     return () => {
-      window.removeEventListener("nsn_user_updated", handleUserUpdate);
-      window.removeEventListener("nsn_tasks_updated", handleTasksUpdate);
+      window.removeEventListener("nsn_user_updated", handleRefresh);
+      window.removeEventListener("nsn_tasks_updated", handleRefresh);
+      window.removeEventListener("nsn_analytics_updated", handleRefresh);
     };
   }, []);
 
@@ -89,10 +108,15 @@ function Dashboard() {
 
           <div className="grid gap-5 md:grid-cols-2">
             <div className="panel p-5">
-              <h2 className="text-base font-display text-foreground">Weekly Progress</h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-display text-foreground">Weekly Progress</h2>
+                <Link to="/analytics" className="text-[11px] text-gold hover:underline">
+                  Full Analytics &rarr;
+                </Link>
+              </div>
               <div className="mt-4 h-44 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={weeklyProgress}>
+                  <BarChart data={weeklySeries}>
                     <XAxis
                       dataKey="day"
                       stroke="var(--muted-foreground)"

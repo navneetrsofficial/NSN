@@ -31,13 +31,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  DEFAULT_USER,
   getCurrentUser,
   getAvatarImage,
   getPetImage,
   saveCurrentUser,
+  updateProfileOnBackend,
   type AuthUser,
 } from "@/lib/auth-store";
-import { getAllProjects } from "@/lib/projects-store";
+import { fetchProjectsAndActivity, type ProjectDetailData } from "@/lib/projects-store";
 import { getEffectiveStreak } from "@/lib/quest-store";
 import { awardRewards, playAudioEffect } from "@/lib/rewards";
 
@@ -66,36 +68,38 @@ const PROFILE_TITLES = [
 ];
 
 function ProfilePage() {
-  const [user, setUser] = useState<AuthUser>(getCurrentUser());
+  const [user, setUser] = useState<AuthUser>(DEFAULT_USER);
   const [copiedId, setCopiedId] = useState(false);
-  const [projectsList, setProjectsList] = useState(getAllProjects());
+  const [projectsList, setProjectsList] = useState<ProjectDetailData[]>([]);
 
   // Edit Profile Modal
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [editName, setEditName] = useState(user.name);
-  const [editTitle, setEditTitle] = useState(user.title || "New Challenger");
-  const [bio, setBio] = useState(() => {
-    if (typeof window !== "undefined") {
-      try {
-        return localStorage.getItem("nsn_user_bio") || "Leveling up daily through deep focus and relentless execution.";
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    return "Leveling up daily through deep focus and relentless execution.";
-  });
+  const [editName, setEditName] = useState(DEFAULT_USER.name);
+  const [editTitle, setEditTitle] = useState(DEFAULT_USER.title || "Challenger");
+  const [bio, setBio] = useState(DEFAULT_USER.bio || "Leveling up daily through deep focus and relentless execution.");
   const [editBio, setEditBio] = useState(bio);
 
   useEffect(() => {
-    const handleUpdate = () => setUser(getCurrentUser());
-    const handleProjects = () => setProjectsList(getAllProjects());
+    const syncUser = () => {
+      const current = getCurrentUser();
+      setUser(current);
+      if (current.bio) setBio(current.bio);
+    };
+    const syncProjects = () => {
+      fetchProjectsAndActivity()
+        .then((res) => setProjectsList(res.projects))
+        .catch(() => {});
+    };
 
-    window.addEventListener("nsn_user_updated", handleUpdate);
-    window.addEventListener("nsn_projects_updated", handleProjects);
+    syncUser();
+    syncProjects();
+
+    window.addEventListener("nsn_user_updated", syncUser);
+    window.addEventListener("nsn_projects_updated", syncProjects);
 
     return () => {
-      window.removeEventListener("nsn_user_updated", handleUpdate);
-      window.removeEventListener("nsn_projects_updated", handleProjects);
+      window.removeEventListener("nsn_user_updated", syncUser);
+      window.removeEventListener("nsn_projects_updated", syncProjects);
     };
   }, []);
 
@@ -108,14 +112,21 @@ function ProfilePage() {
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanName = editName.trim() || user.name;
+    const cleanBio = editBio.trim();
     const updated: AuthUser = {
       ...user,
-      name: editName.trim() || user.name,
+      name: cleanName,
       title: editTitle,
+      bio: cleanBio,
     };
     saveCurrentUser(updated);
-    setBio(editBio.trim());
-    localStorage.setItem("nsn_user_bio", editBio.trim());
+    setBio(cleanBio);
+    updateProfileOnBackend({
+      display_name: cleanName,
+      title: editTitle,
+      bio: cleanBio,
+    });
 
     playAudioEffect("chime");
     awardRewards({

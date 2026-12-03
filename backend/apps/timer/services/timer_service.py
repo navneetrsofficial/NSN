@@ -1,3 +1,4 @@
+from apps.analytics.services.analytics_service import AnalyticsService
 from apps.timer.models.session import FocusSession
 from apps.xp_system.models.stats import UserStats
 from apps.xp_system.services.xp_service import XPService
@@ -28,6 +29,14 @@ class TimerService:
 
         streak, _ = UserStreak.objects.get_or_create(user=user)
         streak_res = StreakService.record_activity(streak, client_date)
+
+        AnalyticsService.record_activity(
+            user,
+            focus_minutes=duration_minutes,
+            xp_earned=xp_earned,
+            coins_earned=coins_earned,
+            client_date=client_date,
+        )
 
         return {
             "session_id": str(session.id),

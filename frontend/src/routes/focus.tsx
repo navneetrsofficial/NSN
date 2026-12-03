@@ -58,6 +58,7 @@ function FocusPage() {
         xp: mins * 2 + 20,
         gold: Math.round(mins * 1.2) + 15,
         message: `${mins}m Focus Session Complete!`,
+        skipAnalytics: true,
       });
     }
 
@@ -74,7 +75,13 @@ function FocusPage() {
           room_preset: chosenAtmosphere,
           client_date: getLocalDateKey(),
         }),
-      }).catch(() => {});
+      })
+        .then(() => {
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new Event("nsn_analytics_updated"));
+          }
+        })
+        .catch(() => {});
     }
   };
 

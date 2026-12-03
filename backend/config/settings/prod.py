@@ -42,6 +42,12 @@ if _csrf_origins.strip():
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
+# Enable WhiteNoise middleware in production only
+MIDDLEWARE = list(MIDDLEWARE)
+if 'django.middleware.security.SecurityMiddleware' in MIDDLEWARE:
+    _sec_idx = MIDDLEWARE.index('django.middleware.security.SecurityMiddleware') + 1
+    MIDDLEWARE.insert(_sec_idx, 'whitenoise.middleware.WhiteNoiseMiddleware')
+
 # Serve static assets via WhiteNoise in production
 STORAGES = {
     "default": {
