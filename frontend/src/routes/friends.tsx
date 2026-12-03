@@ -10,13 +10,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/friends")({
   head: () => ({
     meta: [
-      { title: "Friends — NSN" },
+      { title: "Friends — TaskNest" },
       {
         name: "description",
-        content: "Add challengers by their 7-digit NSN ID, accept requests and see who is focusing.",
+        content: "Add challengers by their 7-digit TaskNest ID, accept requests and see who is focusing.",
       },
-      { property: "og:title", content: "Friends — NSN" },
-      { property: "og:description", content: "Add friends with a 7-digit NSN ID." },
+      { property: "og:title", content: "Friends — TaskNest" },
+      { property: "og:description", content: "Add friends with a 7-digit TaskNest ID." },
     ],
   }),
   component: FriendsPage,
@@ -31,12 +31,12 @@ const statusTone: Record<string, string> = {
 function FriendsPage() {
   return (
     <AppShell>
-      <PageHeader title="Friends" subtitle={`Your NSN ID is ${user.nsnId} — share it to get added.`} />
+      <PageHeader title="Friends" subtitle={`Your TaskNest ID is ${user.nsnId} — share it to get added.`} />
 
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         <div className="space-y-5">
           <div className="panel flex flex-col gap-3 p-4 sm:flex-row">
-            <Input placeholder="Enter 7-digit NSN ID" maxLength={7} className="bg-surface-2" />
+            <Input placeholder="Enter 7-digit TaskNest ID" maxLength={7} className="bg-surface-2" />
             <Button className="bg-gold text-primary-foreground hover:bg-gold-soft">
               <UserPlus className="size-4" /> Send Request
             </Button>

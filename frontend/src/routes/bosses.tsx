@@ -20,13 +20,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/bosses")({
   head: () => ({
     meta: [
-      { title: "Boss Battles — NSN" },
+      { title: "Boss Battles — TaskNest" },
       {
         name: "description",
         content:
           "Fight world bosses with finished tasks. Every completed quest deals damage and earns rare rewards.",
       },
-      { property: "og:title", content: "Boss Battles — NSN" },
+      { property: "og:title", content: "Boss Battles — TaskNest" },
       { property: "og:description", content: "Attack the world boss with your tasks." },
     ],
   }),

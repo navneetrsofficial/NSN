@@ -14,13 +14,13 @@ import { playAudioEffect } from "@/lib/rewards";
 export const Route = createFileRoute("/tasks")({
   head: () => ({
     meta: [
-      { title: "My Tasks — NSN" },
+      { title: "My Tasks — TaskNest" },
       {
         name: "description",
         content: "Your personal quest log. Every verified quest earns XP, Gold and damages bosses.",
       },
-      { property: "og:title", content: "My Tasks — NSN" },
-      { property: "og:description", content: "Your personal quest log in NSN." },
+      { property: "og:title", content: "My Tasks — TaskNest" },
+      { property: "og:description", content: "Your personal quest log in TaskNest." },
     ],
   }),
   component: TasksPage,

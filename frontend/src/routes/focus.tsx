@@ -12,13 +12,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/focus")({
   head: () => ({
     meta: [
-      { title: "Focus Mode — NSN" },
+      { title: "Focus Mode — TaskNest" },
       {
         name: "description",
         content:
           "A fullscreen, distraction-free focus timer with atmospheres. Every session earns XP and Pet XP.",
       },
-      { property: "og:title", content: "Focus Mode — NSN" },
+      { property: "og:title", content: "Focus Mode — TaskNest" },
       { property: "og:description", content: "Stay focused. Build your dreams." },
     ],
   }),

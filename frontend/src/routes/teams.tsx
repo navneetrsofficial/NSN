@@ -9,13 +9,13 @@ import { activity, projects, teams } from "@/lib/nsn-data";
 export const Route = createFileRoute("/teams")({
   head: () => ({
     meta: [
-      { title: "Teams — NSN" },
+      { title: "Teams — TaskNest" },
       {
         name: "description",
         content: "Your squads: members, roles, shared projects and recent team activity.",
       },
-      { property: "og:title", content: "Teams — NSN" },
-      { property: "og:description", content: "Squads, roles and shared projects in NSN." },
+      { property: "og:title", content: "Teams — TaskNest" },
+      { property: "og:description", content: "Squads, roles and shared projects in TaskNest." },
     ],
   }),
   component: TeamsPage,

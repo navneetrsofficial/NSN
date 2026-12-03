@@ -11,13 +11,13 @@ import { loginUser } from "@/lib/auth-store";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "NSN — Plan. Focus. Grow." },
+      { title: "TaskNest — Plan. Focus. Grow." },
       {
         name: "description",
         content:
-          "NSN is a Not-So-Normal to-do list: a gothic productivity RPG with pets, boss battles, focus mode and verified team projects.",
+          "TaskNest is a productivity RPG with pets, boss battles, focus mode and verified team projects.",
       },
-      { property: "og:title", content: "NSN — Plan. Focus. Grow." },
+      { property: "og:title", content: "TaskNest — Plan. Focus. Grow." },
       {
         property: "og:description",
         content:
@@ -95,7 +95,7 @@ function Landing() {
               <ShieldCheck className="size-5 text-gold/70" />
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Sign in with your verified NSN credentials
+              Sign in with your verified TaskNest credentials
             </p>
 
             {errorMessage && (
@@ -118,7 +118,7 @@ function Landing() {
             <form className="mt-4 space-y-3.5" onSubmit={handleSubmit}>
               <div>
                 <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
-                  Username or NSN ID
+                  Username or TaskNest ID
                 </label>
                 <Input
                   value={identifier}

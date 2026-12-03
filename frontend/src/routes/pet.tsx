@@ -13,13 +13,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/pet")({
   head: () => ({
     meta: [
-      { title: "My Pet Sanctuary — NSN" },
+      { title: "My Pet Sanctuary — TaskNest" },
       {
         name: "description",
         content:
           "Feed, pet and evolve your companion. Health, happiness and hunger change with your habits.",
       },
-      { property: "og:title", content: "My Pet Sanctuary — NSN" },
+      { property: "og:title", content: "My Pet Sanctuary — TaskNest" },
       { property: "og:description", content: "Your companion, your motivation." },
     ],
   }),

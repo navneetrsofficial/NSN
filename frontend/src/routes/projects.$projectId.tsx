@@ -50,14 +50,14 @@ export const Route = createFileRoute("/projects/$projectId")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) {
-      return { meta: [{ title: "Project unavailable — NSN" }, { name: "robots", content: "noindex" }] };
+      return { meta: [{ title: "Project unavailable — TaskNest" }, { name: "robots", content: "noindex" }] };
     }
     const { project } = loaderData;
     return {
       meta: [
-        { title: `${project.name} — NSN` },
+        { title: `${project.name} — TaskNest` },
         { name: "description", content: project.about },
-        { property: "og:title", content: `${project.name} — NSN` },
+        { property: "og:title", content: `${project.name} — TaskNest` },
         { property: "og:description", content: project.about },
       ],
     };
@@ -421,7 +421,7 @@ function ProjectDetail() {
               <Users className="size-5 text-gold" /> Add Team Member
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Invite a squad member by their name, role, and NSN ID.
+              Invite a squad member by their name, role, and TaskNest ID.
             </DialogDescription>
           </DialogHeader>
 
@@ -461,7 +461,7 @@ function ProjectDetail() {
 
             <div className="space-y-1.5">
               <label htmlFor="member-id" className="text-xs font-medium">
-                NSN User ID <span className="text-muted-foreground">(Optional)</span>
+                TaskNest User ID <span className="text-muted-foreground">(Optional)</span>
               </label>
               <Input
                 id="member-id"

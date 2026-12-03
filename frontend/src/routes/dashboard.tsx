@@ -13,13 +13,13 @@ import { getAllQuests } from "@/lib/quest-store";
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
     meta: [
-      { title: "Dashboard — NSN" },
+      { title: "Dashboard — TaskNest" },
       {
         name: "description",
         content: "Your level, gold, streak, today's quests and pet status at a glance.",
       },
-      { property: "og:title", content: "Dashboard — NSN" },
-      { property: "og:description", content: "A calm summary of your NSN progress." },
+      { property: "og:title", content: "Dashboard — TaskNest" },
+      { property: "og:description", content: "A calm summary of your TaskNest progress." },
     ],
   }),
   component: Dashboard,

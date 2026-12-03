@@ -57,11 +57,11 @@ export function NsnLogo({ sub = true }: { sub?: boolean }) {
   return (
     <Link to="/" className="block">
       <div className="font-display text-xl tracking-[0.18em] text-foreground">
-        N<span className="gold-text">$</span>N
+        Task<span className="gold-text">Nest</span>
       </div>
       {sub && (
         <div className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
-          Not-So-Normal To-Do-List
+          PLAN · FOCUS · PROGRESS · CONNECT
         </div>
       )}
     </Link>

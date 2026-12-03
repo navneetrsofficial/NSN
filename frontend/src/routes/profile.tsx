@@ -44,13 +44,13 @@ import { awardRewards, playAudioEffect } from "@/lib/rewards";
 export const Route = createFileRoute("/profile")({
   head: () => ({
     meta: [
-      { title: "Profile — NSN" },
+      { title: "Profile — TaskNest" },
       {
         name: "description",
         content: "View your adventurer status, character avatar, equipped companion, and trophies.",
       },
-      { property: "og:title", content: "Adventurer Profile — NSN" },
-      { property: "og:description", content: "Your NSN character profile and achievements." },
+      { property: "og:title", content: "Adventurer Profile — TaskNest" },
+      { property: "og:description", content: "Your TaskNest character profile and achievements." },
     ],
   }),
   component: ProfilePage,
@@ -187,9 +187,9 @@ function ProfilePage() {
                 type="button"
                 onClick={handleCopyId}
                 className="flex items-center gap-1 text-xs text-muted-foreground hover:text-gold transition-colors cursor-pointer"
-                title="Click to copy NSN ID"
+                title="Click to copy TaskNest ID"
               >
-                <span>NSN ID: <strong>{user.nsnId}</strong></span>
+                <span>TaskNest ID: <strong>{user.nsnId}</strong></span>
                 {copiedId ? (
                   <Check className="size-3 text-jade" />
                 ) : (

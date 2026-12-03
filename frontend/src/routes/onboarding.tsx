@@ -17,15 +17,15 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/onboarding")({
   head: () => ({
     meta: [
-      { title: "Create your NSN character — NSN" },
+      { title: "Create your TaskNest character — TaskNest" },
       {
         name: "description",
-        content: "Choose your avatar, pet and theme, then begin your NSN journey.",
+        content: "Choose your avatar, pet and theme, then begin your TaskNest journey.",
       },
-      { property: "og:title", content: "Create your NSN character" },
+      { property: "og:title", content: "Create your TaskNest character" },
       {
         property: "og:description",
-        content: "Choose your avatar, pet and theme, then begin your NSN journey.",
+        content: "Choose your avatar, pet and theme, then begin your TaskNest journey.",
       },
     ],
   }),
@@ -249,7 +249,7 @@ function Onboarding() {
               <div className="panel p-6">
                 <h2 className="font-display text-xl text-foreground">Create Your Account</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Your credentials will be registered in the NSN database.
+                  Your credentials will be registered in the TaskNest database.
                 </p>
 
                 {errorMsg && (

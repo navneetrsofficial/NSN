@@ -36,12 +36,12 @@ import { awardRewards, isSoundEnabled, playAudioEffect, setSoundEnabled } from "
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
-      { title: "Settings — NSN" },
+      { title: "Settings — TaskNest" },
       {
         name: "description",
         content: "Customize your avatar, companion pet, audio preferences, theme, and account settings.",
       },
-      { property: "og:title", content: "Settings — NSN" },
+      { property: "og:title", content: "Settings — TaskNest" },
       { property: "og:description", content: "Preferences and customizations." },
     ],
   }),
@@ -366,7 +366,7 @@ function SettingsPage() {
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border/60 pt-4">
             <div className="text-xs text-muted-foreground">
-              Unique NSN Identification Token: <strong>{user.nsnId}</strong>
+              Unique TaskNest Identification Token: <strong>{user.nsnId}</strong>
             </div>
 
             <Button

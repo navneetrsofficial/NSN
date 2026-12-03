@@ -21,12 +21,12 @@ import { playAudioEffect } from "@/lib/rewards";
 export const Route = createFileRoute("/analytics")({
   head: () => ({
     meta: [
-      { title: "Analytics — NSN" },
+      { title: "Analytics — TaskNest" },
       {
         name: "description",
-        content: "Productivity heatmap, task completion, focus time and XP growth for your NSN account.",
+        content: "Productivity heatmap, task completion, focus time and XP growth for your TaskNest account.",
       },
-      { property: "og:title", content: "Analytics — NSN" },
+      { property: "og:title", content: "Analytics — TaskNest" },
       { property: "og:description", content: "A SaaS-style view of your productivity." },
     ],
   }),

@@ -28,13 +28,13 @@ import { awardRewards, playAudioEffect } from "@/lib/rewards";
 export const Route = createFileRoute("/projects")({
   head: () => ({
     meta: [
-      { title: "Projects — NSN" },
+      { title: "Projects — TaskNest" },
       {
         name: "description",
         content:
           "A professional workspace for team projects: roles, assigned tasks, proof submission and leader verification.",
       },
-      { property: "og:title", content: "Projects — NSN" },
+      { property: "og:title", content: "Projects — TaskNest" },
       { property: "og:description", content: "Team projects with a verification workflow." },
     ],
   }),

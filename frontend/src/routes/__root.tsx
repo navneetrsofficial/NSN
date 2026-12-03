@@ -77,10 +77,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "NSN — Not-So-Normal To-Do-List" },
+      { title: "TaskNest — PLAN · FOCUS · PROGRESS · CONNECT" },
       { name: "description", content: "Turn your goals into an adventure. With your pet, your team and a world of possibilities." },
-      { name: "author", content: "NSN Team" },
-      { property: "og:title", content: "NSN — Not-So-Normal To-Do-List" },
+      { name: "author", content: "TaskNest Team" },
+      { property: "og:title", content: "TaskNest — PLAN · FOCUS · PROGRESS · CONNECT" },
       { property: "og:description", content: "Turn your goals into an adventure. With your pet, your team and a world of possibilities." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
