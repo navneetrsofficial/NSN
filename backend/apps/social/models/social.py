@@ -45,6 +45,9 @@ class FriendRequest(models.Model):
     class Meta:
         unique_together = ('from_user', 'to_user')
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['to_user', 'status'], name='freq_to_status_idx'),
+        ]
 
     def __str__(self):
         return f"{self.from_user.username} -> {self.to_user.username} ({self.status})"
@@ -125,6 +128,9 @@ class ProjectTask(models.Model):
 
     class Meta:
         ordering = ['created_at']
+        indexes = [
+            models.Index(fields=['project', 'status'], name='projtask_proj_status_idx'),
+        ]
 
 
 class ProjectMessage(models.Model):
